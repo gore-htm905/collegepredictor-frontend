@@ -2,10 +2,12 @@ import React, { useState } from 'react';
 import { searchColleges } from '../services/api';
 import { sortColleges } from '../utils/sorter';
 import Loader from './Loader';
-import { Search, GraduationCap, Building2, MapPin, Info } from 'lucide-react';
+import { Search, Building2, MapPin } from 'lucide-react';
 
 const CollegeSearch = () => {
     const [searchTerm, setSearchTerm] = useState('');
+    const [examType, setExamType] = useState('MHT-CET');
+    const [gender, setGender] = useState('');
     const [category, setCategory] = useState('OPEN');
     const [percentile, setPercentile] = useState('');
     const [collegeInfo, setCollegeInfo] = useState(null);
@@ -13,23 +15,32 @@ const CollegeSearch = () => {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(null);
 
+    const isJee = examType === 'JEE';
+
     const categories = [
         { label: 'OPEN', value: 'OPEN' },
         { label: 'OBC', value: 'OBC' },
+        { label: 'SEBC', value: 'SEBC' },
         { label: 'SC', value: 'SC' },
         { label: 'ST', value: 'ST' },
         { label: 'VJ / DT', value: 'VJ' },
-        { label: 'NT1', value: 'NT1' },
-        { label: 'NT2', value: 'NT2' },
-        { label: 'NT3', value: 'NT3' },
+        { label: 'NT-B (NT1)', value: 'NT1' },
+        { label: 'NT-C (NT2)', value: 'NT2' },
+        { label: 'NT-D (NT3)', value: 'NT3' },
         { label: 'EWS', value: 'EWS' },
-        { label: 'TFWS', value: 'TFWS' }
+        { label: 'TFWS', value: 'TFWS' },
     ];
+
+    const clearResults = () => {
+        setCollegeInfo(null);
+        setBranches([]);
+        setError(null);
+    };
 
     const handleSearch = async (e) => {
         e.preventDefault();
-        if (!searchTerm) {
-            setError("Please enter a college name or code.");
+        if (!searchTerm.trim()) {
+            setError('Please enter a college name or code.');
             return;
         }
 
@@ -40,9 +51,11 @@ const CollegeSearch = () => {
 
         try {
             const response = await searchColleges({
-                query: searchTerm,
-                category,
-                percentile: percentile || undefined
+                query: searchTerm.trim(),
+                examType,
+                gender: gender || undefined,
+                category: isJee ? undefined : category,
+                percentile: percentile || undefined,
             });
 
             if (response.success) {
@@ -50,15 +63,17 @@ const CollegeSearch = () => {
                     name: response.collegeName,
                     code: response.collegeCode,
                     city: response.city,
-                    region: response.region
+                    region: response.region,
+                    isFemaleOnlyCollege: response.isFemaleOnlyCollege,
+                    academicYear: response.academicYear,
+                    capRound: response.capRound,
                 });
-                const sortedBranches = sortColleges(response.branches);
-                setBranches(sortedBranches);
+                setBranches(sortColleges(response.branches));
             } else {
-                setError(response.message || "No results found.");
+                setError(response.message || 'No results found.');
             }
         } catch (err) {
-            setError(err || "Failed to fetch college data.");
+            setError(err || 'Failed to fetch college data.');
         } finally {
             setLoading(false);
         }
@@ -66,9 +81,9 @@ const CollegeSearch = () => {
 
     const getStatusLabel = (status) => {
         const labels = {
-            'SAFE': 'status-safe',
-            'MODERATE': 'status-moderate',
-            'DREAM': 'status-dream'
+            SAFE: 'status-safe',
+            MODERATE: 'status-moderate',
+            DREAM: 'status-dream',
         };
         return labels[status?.toUpperCase()] || '';
     };
@@ -76,7 +91,7 @@ const CollegeSearch = () => {
     return (
         <div className="search-page-container">
             <section className="form-section glass">
-                <h2>Search College Cutoffs</h2>
+                <h2>Search 2026–27 CAP Round I College Cutoffs</h2>
                 <form onSubmit={handleSearch} className="predictor-form">
                     <div className="form-grid">
                         <div className="input-field">
@@ -85,7 +100,7 @@ const CollegeSearch = () => {
                                 <Search size={18} className="input-icon" />
                                 <input
                                     type="text"
-                                    placeholder="e.g. VJTI or 6006"
+                                    placeholder="e.g. VJTI or 03012 or 06276"
                                     value={searchTerm}
                                     onChange={(e) => setSearchTerm(e.target.value)}
                                     required
@@ -94,20 +109,56 @@ const CollegeSearch = () => {
                         </div>
 
                         <div className="input-field">
-                            <label>Category</label>
+                            <label>Entrance Exam</label>
                             <select
-                                value={category}
-                                onChange={(e) => setCategory(e.target.value)}
-                                required
+                                value={examType}
+                                onChange={(e) => {
+                                    setExamType(e.target.value);
+                                    clearResults();
+                                }}
                             >
-                                {categories.map(cat => (
-                                    <option key={cat.value} value={cat.value}>{cat.label}</option>
-                                ))}
+                                <option value="MHT-CET">MHT-CET</option>
+                                <option value="JEE">JEE Main (All India)</option>
                             </select>
                         </div>
 
                         <div className="input-field">
-                            <label>Your Percentile (Optional)</label>
+                            <label>Candidate Gender (Optional)</label>
+                            <select
+                                value={gender}
+                                onChange={(e) => {
+                                    setGender(e.target.value);
+                                    clearResults();
+                                }}
+                            >
+                                <option value="">All Seats</option>
+                                <option value="MALE">Male</option>
+                                <option value="FEMALE">Female</option>
+                            </select>
+                        </div>
+
+                        {!isJee && (
+                            <div className="input-field">
+                                <label>Category</label>
+                                <select
+                                    value={category}
+                                    onChange={(e) => {
+                                        setCategory(e.target.value);
+                                        clearResults();
+                                    }}
+                                    required
+                                >
+                                    {categories.map((cat) => (
+                                        <option key={cat.value} value={cat.value}>
+                                            {cat.label}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                        )}
+
+                        <div className="input-field">
+                            <label>{isJee ? 'Your JEE Score (Optional)' : 'Your Percentile (Optional)'}</label>
                             <input
                                 type="number"
                                 step="0.0000001"
@@ -121,7 +172,7 @@ const CollegeSearch = () => {
                     </div>
 
                     <button type="submit" className="submit-btn" disabled={loading}>
-                        {loading ? "Searching..." : "Search College"}
+                        {loading ? 'Searching...' : 'Search College'}
                     </button>
                 </form>
             </section>
@@ -138,10 +189,33 @@ const CollegeSearch = () => {
                 <div className="results-container glass mt-4">
                     <div className="results-header">
                         <div className="info" style={{ textAlign: 'left' }}>
-                            <h3 style={{ fontSize: '1.5rem', marginBottom: '0.5rem' }}>{collegeInfo.name}</h3>
+                            <h3 style={{ fontSize: '1.5rem', marginBottom: '0.5rem' }}>
+                                {collegeInfo.name}{' '}
+                                {collegeInfo.isFemaleOnlyCollege && (
+                                    <span
+                                        className="badge"
+                                        style={{
+                                            background: 'rgba(236, 72, 153, 0.2)',
+                                            color: '#f472b6',
+                                            border: '1px solid rgba(236, 72, 153, 0.4)',
+                                            fontSize: '0.75rem',
+                                            marginLeft: '0.5rem',
+                                        }}
+                                    >
+                                        Women-Only College
+                                    </span>
+                                )}
+                            </h3>
                             <div style={{ display: 'flex', gap: '1.5rem', flexWrap: 'wrap', color: 'var(--text-dim)', fontSize: '0.9rem' }}>
-                                <span style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}><Building2 size={16} /> Code: {collegeInfo.code}</span>
-                                <span style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}><MapPin size={16} /> {collegeInfo.city}, {collegeInfo.region}</span>
+                                <span style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                                    <Building2 size={16} /> Code: {collegeInfo.code}
+                                </span>
+                                <span style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                                    <MapPin size={16} /> {collegeInfo.city}, {collegeInfo.region}
+                                </span>
+                                <span>
+                                    {collegeInfo.academicYear} CAP Round {collegeInfo.capRound}
+                                </span>
                             </div>
                         </div>
                     </div>
@@ -150,22 +224,41 @@ const CollegeSearch = () => {
                         <table>
                             <thead>
                                 <tr>
-                                    <th>Branch Name</th>
-                                    <th>Cutoff (Percentile)</th>
+                                    <th>Branch &amp; Choice Code</th>
+                                    <th>Matched Seat</th>
+                                    <th>Cutoff ({isJee ? 'JEE Score' : 'Percentile'})</th>
                                     <th>Status</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {branches.map((item, idx) => (
-                                    <tr key={idx}>
+                                    <tr key={item.choiceCode || idx}>
                                         <td>
                                             <div className="college-info">
-                                                <strong>{item.branchName}</strong>
+                                                <strong>
+                                                    {item.branchName}{' '}
+                                                    {item.isFemaleOnly && (
+                                                        <span style={{ color: '#f472b6', fontSize: '0.75rem' }}>
+                                                            (Female-Only)
+                                                        </span>
+                                                    )}
+                                                </strong>
+                                                <span>Choice: {item.choiceCode}</span>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <div className="college-info">
+                                                <strong>{item.categoryCode || item.meritExam}</strong>
+                                                <span style={{ fontSize: '0.75rem', opacity: 0.8 }}>
+                                                    {item.seatGenderLabel}
+                                                </span>
                                             </div>
                                         </td>
                                         <td>
                                             <div className="cutoff-val">
-                                                <strong>{item.cutoff}</strong>
+                                                <strong>
+                                                    {typeof item.cutoff === 'number' ? item.cutoff.toFixed(4) : item.cutoff}
+                                                </strong>
                                             </div>
                                         </td>
                                         <td>
